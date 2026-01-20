@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="core">
+      <UniqueIdentifier>{f0812b37-af56-442b-a50f-65666030f929}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="net">
+      <UniqueIdentifier>{3f6df999-6beb-4331-a51f-8e3316d6dd6d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="protocol">
+      <UniqueIdentifier>{4c6828d9-ca92-417f-962f-d9fb39076ee9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="service">
+      <UniqueIdentifier>{665d5861-d8a9-431d-af74-7c8169683d26}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="NonCopyable.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="EventLoop.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="Channel.h">
+      <Filter>core</Filter>
+    </ClInclude>
+    <ClInclude Include="callback.h" />
+    <ClInclude Include="Acceptor.h">
+      <Filter>net</Filter>
+    </ClInclude>
+    <ClInclude Include="TcpServer.h">
+      <Filter>net</Filter>
+    </ClInclude>
+    <ClInclude Include="TcpConnection.h">
+      <Filter>net</Filter>
+    </ClInclude>
+    <ClInclude Include="Codec.h">
+      <Filter>protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="MqttClient.h">
+      <Filter>protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="SocketUtils.h">
+      <Filter>net</Filter>
+    </ClInclude>
+    <ClInclude Include="GatewayService.h">
+      <Filter>service</Filter>
+    </ClInclude>
+    <ClInclude Include="cJSON.h" />
+    <ClInclude Include="memorypool.h" />
+    <ClInclude Include="timewheel.h" />
+    <ClInclude Include="MemoryPoolManager.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="EventLoop.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="Channel.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
+    <ClCompile Include="Acceptor.cpp">
+      <Filter>net</Filter>
+    </ClCompile>
+    <ClCompile Include="TcpConnection.cpp">
+      <Filter>net</Filter>
+    </ClCompile>
+    <ClCompile Include="TcpServer.cpp">
+      <Filter>net</Filter>
+    </ClCompile>
+    <ClCompile Include="Codec.cpp">
+      <Filter>protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="MqttClient.cpp">
+      <Filter>protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="SocketUtils.cpp">
+      <Filter>net</Filter>
+    </ClCompile>
+    <ClCompile Include="GatewayService.cpp">
+      <Filter>service</Filter>
+    </ClCompile>
+    <ClCompile Include="cJSON.c" />
+    <ClCompile Include="memorypool.cpp" />
+    <ClCompile Include="timewheel.c" />
+    <ClCompile Include="MemoryPoolManager.cpp" />
+  </ItemGroup>
+</Project>
