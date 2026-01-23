@@ -1,141 +1,130 @@
 #include "memorypool.h"
-#include <stdlib.h>
-
-
-MemoryPool* globalMemoryPool = nullptr;
-extern "C"
-{
-    void* myMalloc(size_t size)
-    {
-        if (!globalMemoryPool) return malloc(size);
-
-        return globalMemoryPool->allocate(size);
-    }
-
-
-    void myFree(void* ptr) {
-        if (!ptr) return;
-        if (!globalMemoryPool) {
-            free(ptr);
-            return;
-        }
-
-        globalMemoryPool->deallocate(ptr);
-    }
-}
-
-
+#include <stdexcept>
+#include <algorithm>
+#include <cstdlib> // aligned_alloc
 
 MemoryPool::MemoryPool(size_t pS, size_t bS, size_t aS)
-    : pageSize(pS)
-    , blockList(nullptr)
-    , alignSize(aS)
-{
-    pthread_mutex_init(&mutex, nullptr);
-    size_t a = alignSize;
+    : alignSize(aS) {
 
-    // 对齐要求必须是 2 的幂次方
-    if ((a & (a - 1)) != 0)
-    {
-        throw std::invalid_argument("Alignment size must be a power of two.");
-    }
-    // 向上对齐 blockSize 到 a
-    size_t alignedBlockSize = (bS + a - 1) & ~(a - 1);
-    // 确保至少能存一个 Node（next 指针）
-    blockSize = (alignedBlockSize < sizeof(Node)) ? sizeof(Node) : alignedBlockSize;
+    // 1. 强制 pageSize 和 alignSize 为 2 的幂
+    auto isPowerOfTwo = [](size_t n) { return n > 0 && (n & (n - 1)) == 0; };
+    if (!isPowerOfTwo(pS)) throw std::invalid_argument("pageSize must be power of 2");
+    if (!isPowerOfTwo(aS)) throw std::invalid_argument("alignSize must be power of 2");
 
-    if (pageSize < blockSize)
-    {
-        pageSize = blockSize; // 自动调整
-    }
+    pageSize = pS;
 
-    usablePageSize = pageSize - (pageSize % blockSize);
+    // 2. 对齐 blockSize 并确保能存下 Node
+    size_t alignedBlockSize = (bS + alignSize - 1) & ~(alignSize - 1);
+    blockSize = std::max(alignedBlockSize, sizeof(Node));
+
+    // 3. 计算可用空间。注意：第一个 block 将被用于存放元数据（Magic Number/this）
+    usablePageSize = pageSize;
 }
 
-MemoryPool::~MemoryPool()
-{
-    for (auto page : pages)
-    {
-        delete[] static_cast<char*>(page);
+MemoryPool::~MemoryPool() {
+    for (auto page : pages) {
+        // 配合 aligned_alloc 使用 free
+        ::free(page);
     }
-    pthread_mutex_destroy(&mutex); 
 }
 
-void MemoryPool::expand()
-{
-    char* page = new char[pageSize];
-    pages.push_back(page); // new char[N] 返回的地址一定是 16 字节对齐的
+void MemoryPool::expand() {
+    std::lock_guard<std::mutex> lock(expandMutex);
 
-    size_t numBlocks = usablePageSize / blockSize;
-    for (size_t i = 0; i < numBlocks; ++i)
-    {
-        insert2List(page + i * blockSize);
+    // 二次检查
+    if (blockList.load(std::memory_order_relaxed) != nullptr) return;
+
+    // 使用对齐分配：申请 pageSize 大小，并对齐到 pageSize
+    // 注意：C++17 std::aligned_alloc 要求 size 是 alignment 的整数倍
+    void* page = nullptr;
+#ifdef _WIN32
+    page = _aligned_malloc(pageSize, pageSize);
+#else
+    if (posix_memalign(&page, pageSize, pageSize) != 0) page = nullptr;
+#endif
+
+    if (!page) throw std::bad_alloc();
+
+    pages.push_back(page);
+
+    // --- 核心改动：在页首存入 this 指针作为所有权标记 ---
+    *reinterpret_cast<uintptr_t*>(page) = reinterpret_cast<uintptr_t>(this);
+
+    // 更新地址边界
+    uintptr_t pageAddr = reinterpret_cast<uintptr_t>(page);
+    uintptr_t oldStart = startAddr.load(std::memory_order_relaxed);
+    while (pageAddr < oldStart && !startAddr.compare_exchange_weak(oldStart, pageAddr));
+
+    uintptr_t oldEnd = endAddr.load(std::memory_order_relaxed);
+    uintptr_t pageEnd = pageAddr + pageSize;
+    while (pageEnd > oldEnd && !endAddr.compare_exchange_weak(oldEnd, pageEnd));
+
+    // 将新页切分并注入无锁栈
+    // 注意：从 i = 1 开始，跳过存储标记的第 0 个块
+    size_t numBlocks = pageSize / blockSize;
+    for (size_t i = 1; i < numBlocks; ++i) {
+        Node* newNode = reinterpret_cast<Node*>(reinterpret_cast<char*>(page) + i * blockSize);
+
+        Node* oldHead = blockList.load(std::memory_order_relaxed);
+        do {
+            newNode->next.store(oldHead, std::memory_order_relaxed);
+        } while (!blockList.compare_exchange_weak(oldHead, newNode,
+            std::memory_order_release,
+            std::memory_order_relaxed));
     }
-    uintptr_t currentPageAddr = reinterpret_cast<uintptr_t>(page);
-    if (currentPageAddr < startAddr)
-        startAddr = currentPageAddr;
-    if (currentPageAddr > endAddr)
-        endAddr = currentPageAddr;
 }
 
-void MemoryPool::insert2List(void* p)
-{
-    Node* node = static_cast<Node*>(p);
-    node->next = blockList;
-    blockList = node;
-}
-
-void* MemoryPool::allocate(size_t size)
-{
-    if (size <= blockSize)
-    {
-        pthread_mutex_lock(&mutex);
-        if (!blockList)
-        {
-            expand();
-            if (!blockList)
-            {
-                pthread_mutex_unlock(&mutex);
-                return nullptr;
-            }
+void* MemoryPool::allocate(size_t size) {
+    if (size <= blockSize) {
+        Node* oldHead = blockList.load(std::memory_order_acquire);
+        while (oldHead && !blockList.compare_exchange_weak(oldHead,
+            oldHead->next.load(std::memory_order_relaxed),
+            std::memory_order_acquire,
+            std::memory_order_relaxed)) {
         }
-        Node* node = blockList;
-        if (blockList)
-        {
-            blockList = blockList->next;
 
+        if (oldHead) {
+            mallocCount.fetch_add(1, std::memory_order_relaxed);
+            return oldHead;
         }
-        pthread_mutex_unlock(&mutex);
-        mallocCount.fetch_add(1, std::memory_order_relaxed);
-        return node;
+
+        expand();
+        return allocate(size);
     }
-    return malloc(size);
+    return ::malloc(size);
 }
 
-void MemoryPool::deallocate(void* ptr)
-{
-    if (ptr == nullptr)
-        return;
+void MemoryPool::deallocate(void* ptr) {
+    if (!ptr) return;
+
     uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
 
+    // 1. 快速边界判定（无锁）
+    if (p >= startAddr.load(std::memory_order_relaxed) &&
+        p < endAddr.load(std::memory_order_relaxed)) {
 
-    if (p >= startAddr && p < endAddr + pageSize)
-    {
-        pthread_mutex_lock(&mutex);
-        for (auto page : pages)
-        {
+        // 2. 利用 2 的幂特性计算页基址 (O(1))
+        uintptr_t pageBase = p & ~(static_cast<uintptr_t>(pageSize) - 1);
 
-            uintptr_t pg = reinterpret_cast<uintptr_t>(page);
-            if (p >= pg && p < pg + usablePageSize && (p - pg) % blockSize == 0)
-            {
-                insert2List(ptr);
-                pthread_mutex_unlock(&mutex);
+        // 3. 检查页首标记：是否属于本内存池
+        if (*reinterpret_cast<uintptr_t*>(pageBase) == reinterpret_cast<uintptr_t>(this)) {
+
+            // 验证是否按 blockSize 对齐
+            if ((p - pageBase) >= blockSize && (p - pageBase) % blockSize == 0) {
+                Node* newNode = static_cast<Node*>(ptr);
+                Node* oldHead = blockList.load(std::memory_order_relaxed);
+                do {
+                    newNode->next.store(oldHead, std::memory_order_relaxed);
+                } while (!blockList.compare_exchange_weak(oldHead, newNode,
+                    std::memory_order_release,
+                    std::memory_order_relaxed));
+
                 freeCount.fetch_add(1, std::memory_order_relaxed);
                 return;
             }
         }
-        pthread_mutex_unlock(&mutex);
     }
 
-    free(ptr);
+    // 4. 不属于本池，正常释放
+    ::free(ptr);
 }

@@ -1,12 +1,12 @@
 #pragma once
 #include <memory>
-#include <string>
 #include <functional>
 #include "EventLoop.h"
 #include "Channel.h"
 #include "SocketUtils.h"
 #include "callback.h"
 #include "MemoryPoolManager.h"
+#include "Buffer.h"
 
 class TcpConnection : public std::enable_shared_from_this<TcpConnection>, public NonCopyable {
 public:
@@ -37,6 +37,8 @@ public:
 
 private:
     enum StateE { kDisconnected, kConnecting, kConnected };
+    Buffer inputBuffer_;   // 读缓冲区
+    Buffer outputBuffer_;  // 写缓冲区
 
     void handleRead();
     void handleWrite();
@@ -47,7 +49,7 @@ private:
     int socketFd_;
     std::unique_ptr<Channel> channel_;
     StateE state_;
-    std::string inputBuffer_;
+    
 
 	MessageCallback messageCallback_;//消息到达时的回调函数
 	ConnectionCallback connectionCallback_;//连接建立和关闭时的回调函数

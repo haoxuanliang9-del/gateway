@@ -3,7 +3,7 @@
 #include "cJSON.h"
 #include "Codec.h"
 
-static void* cjson_malloc(size_t size) {//加static，作用域限制在此文件
+static void* cjson_malloc(size_t size) {
     return MemoryPoolManager::getInstance().allocateCJson(size);
 }
 
@@ -15,14 +15,13 @@ GatewayService::GatewayService(MqttClient* mqtt)
     : mqtt_(mqtt)
 {
     static cJSON_Hooks hooks = {
-    cjson_malloc,
-    cjson_free
+        cjson_malloc,
+        cjson_free
     };
-
     cJSON_InitHooks(&hooks);
 }
 
-void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, std::string& buffer) {
+void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, Buffer& buffer) {
     // 1. 协议拆包
     auto msgs = LengthHeaderCodec::decode(buffer);
 
@@ -31,8 +30,6 @@ void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, std::string& buf
         std::cout << "Recv from " << conn->fd() << ": " << msgStr << std::endl;
         processAndForward(msgStr);
     }
-
-
 }
 
 void GatewayService::processAndForward(const std::string& rawJson) {

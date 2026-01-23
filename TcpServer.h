@@ -6,6 +6,9 @@
 #include "TcpConnection.h"
 #include "callback.h"
 
+// 将回调改为接受 Buffer&
+using MessageCallback = std::function<void(const std::shared_ptr<TcpConnection>&, Buffer&)>;
+
 class TcpServer : public NonCopyable {
 public:
 

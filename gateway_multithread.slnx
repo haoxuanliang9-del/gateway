@@ -5,7 +5,7 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="gateway_multithread.vcxproj">
+  <Project Path="gateway_multithread.vcxproj" Id="669e69ca-8012-4293-8465-2c5a3c370d50">
     <Platform Solution="*|x86" Project="x86" />
     <Deploy />
   </Project>

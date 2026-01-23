@@ -76,6 +76,7 @@
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
     <ClCompile Include="Acceptor.cpp" />
+    <ClCompile Include="Buffer.cpp" />
     <ClCompile Include="Channel.cpp" />
     <ClCompile Include="cJSON.c" />
     <ClCompile Include="Codec.cpp" />
@@ -92,6 +93,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Acceptor.h" />
+    <ClInclude Include="Buffer.h" />
     <ClInclude Include="callback.h" />
     <ClInclude Include="Channel.h" />
     <ClInclude Include="cJSON.h" />

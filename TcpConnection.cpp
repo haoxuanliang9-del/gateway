@@ -5,6 +5,9 @@
 #include <sys/socket.h>
 #include "callback.h"
 #include <assert.h>
+#include <string>
+#include <stdexcept>  // 同时添加这个，因为代码中使用了 runtime_error
+#include <netinet/in.h> // for ntohs
 
 TcpConnection::TcpConnection(EventLoop* loop, int sockfd)
     : loop_(loop),

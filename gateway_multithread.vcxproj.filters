@@ -50,6 +50,7 @@
     <ClInclude Include="memorypool.h" />
     <ClInclude Include="timewheel.h" />
     <ClInclude Include="MemoryPoolManager.h" />
+    <ClInclude Include="Buffer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="EventLoop.cpp">
@@ -84,5 +85,6 @@
     <ClCompile Include="memorypool.cpp" />
     <ClCompile Include="timewheel.c" />
     <ClCompile Include="MemoryPoolManager.cpp" />
+    <ClCompile Include="Buffer.cpp" />
   </ItemGroup>
 </Project>

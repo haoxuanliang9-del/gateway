@@ -32,7 +32,7 @@ Acceptor::Acceptor(EventLoop* loop, int port)
     bzero(&addr, sizeof addr);
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons(port);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
 
     if (::bind(listenFd_, (struct sockaddr*)&addr, sizeof addr) < 0) {
         perror("bind failed");

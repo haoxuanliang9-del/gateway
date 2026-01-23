@@ -2,10 +2,11 @@
 #include <memory>
 #include <functional>
 #include <string>
+#include "Buffer.h"
 
 class TcpConnection;
 using TcpConnectionPtr = std::shared_ptr<TcpConnection>;
 using ConnectionCallback = std::function<void(const TcpConnectionPtr&)>;
-using MessageCallback = std::function<void(const TcpConnectionPtr&, std::string&)>;
+using MessageCallback = std::function<void(const std::shared_ptr<TcpConnection>&, Buffer&)>;
 using WriteCompleteCallback = std::function<void(const TcpConnectionPtr&)>;
 using CloseCallback = std::function<void(const TcpConnectionPtr&)>;
