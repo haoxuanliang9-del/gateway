@@ -49,8 +49,20 @@ void TcpConnection::connectDestroyed() {
 
 void TcpConnection::send(const std::string& message) {
     if (state_ == kConnected) {
-        ssize_t nwrote = ::write(socketFd_, message.data(), message.size());
-        if (nwrote < 0) perror("TcpConnection::send");
+        if (loop_->isInLoopThread())
+        {
+            // 在IO线程直接发送
+            ssize_t nwrote = ::write(socketFd_, message.data(), message.size());
+            if (nwrote < 0) perror("TcpConnection::send");
+        }
+        else
+        {
+            // 跨线程调用，放入队列
+            loop_->runInLoop([this, message]() {
+                ssize_t nwrote = ::write(socketFd_, message.data(), message.size());
+                if (nwrote < 0) perror("TcpConnection::send");
+            });
+        }
     }
 }
 
@@ -58,6 +70,7 @@ void TcpConnection::handleRead() {
     char buf[65536];
     ssize_t n = ::read(socketFd_, buf, sizeof buf);
     if (n > 0) {
+
         inputBuffer_.append(buf, n);
         // 收到心跳/数据后重置 10s 空闲超时
         loop_->addTimer(socketFd_, kIdleTimeoutMs, std::bind(&TcpConnection::handleClose, this));

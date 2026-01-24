@@ -16,6 +16,7 @@ public:
 
     int fd() const { return socketFd_; }
     bool connected() const { return state_ == kConnected; }
+    EventLoop* getLoop() const { return loop_; } // »ñÈ¡ËùÊôEventLoop
 
     void connectEstablished();
     void connectDestroyed();

@@ -81,14 +81,19 @@
     <ClCompile Include="cJSON.c" />
     <ClCompile Include="Codec.cpp" />
     <ClCompile Include="EventLoop.cpp" />
+    <ClCompile Include="EventLoopThread.cpp" />
+    <ClCompile Include="EventLoopThreadPool.cpp" />
     <ClCompile Include="GatewayService.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="memorypool.cpp" />
     <ClCompile Include="MemoryPoolManager.cpp" />
     <ClCompile Include="MqttClient.cpp" />
+    <ClCompile Include="MqttForwardHandler.cpp" />
     <ClCompile Include="SocketUtils.cpp" />
+    <ClCompile Include="TaskQueue.cpp" />
     <ClCompile Include="TcpConnection.cpp" />
     <ClCompile Include="TcpServer.cpp" />
+    <ClCompile Include="threadpool.cpp" />
     <ClCompile Include="timewheel.c" />
   </ItemGroup>
   <ItemGroup>
@@ -99,15 +104,24 @@
     <ClInclude Include="cJSON.h" />
     <ClInclude Include="Codec.h" />
     <ClInclude Include="EventLoop.h" />
+    <ClInclude Include="EventLoopThread.h" />
+    <ClInclude Include="EventLoopThreadPool.h" />
     <ClInclude Include="GatewayService.h" />
     <ClInclude Include="memorypool.h" />
     <ClInclude Include="MemoryPoolManager.h" />
+    <ClInclude Include="MessageHandler.h" />
     <ClInclude Include="MqttClient.h" />
+    <ClInclude Include="MqttForwardHandler.h" />
     <ClInclude Include="NonCopyable.h" />
     <ClInclude Include="SocketUtils.h" />
+    <ClInclude Include="TaskQueue.h" />
     <ClInclude Include="TcpConnection.h" />
     <ClInclude Include="TcpServer.h" />
+    <ClInclude Include="threadpool.h" />
     <ClInclude Include="timewheel.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="docs\MULTI_REACTOR_THREADPOOL.md" />
   </ItemGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Link>

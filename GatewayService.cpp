@@ -1,53 +1,41 @@
 #include "GatewayService.h"
 #include <iostream>
-#include "cJSON.h"
+#include <memory>
 #include "Codec.h"
 
-static void* cjson_malloc(size_t size) {
-    return MemoryPoolManager::getInstance().allocateCJson(size);
-}
+namespace {
+	struct MessageTaskContext {
+		MessageHandlerPtr handler;
+		TcpConnectionPtr conn;
+		std::string message;
+	};
 
-static void cjson_free(void* ptr) {
-    MemoryPoolManager::getInstance().deallocateCJson(ptr);
-}
-
-GatewayService::GatewayService(MqttClient* mqtt)
-    : mqtt_(mqtt)
-{
-    static cJSON_Hooks hooks = {
-        cjson_malloc,
-        cjson_free
-    };
-    cJSON_InitHooks(&hooks);
+	void executeMessageTask(void* arg) {
+		std::unique_ptr<MessageTaskContext> ctx(static_cast<MessageTaskContext*>(arg));
+		if (ctx->handler) {
+			ctx->handler->handleMessage(ctx->conn, ctx->message);
+		}
+	}
 }
 
 void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, Buffer& buffer) {
-    // 1. 协议拆包
+    // 1. 协议拆包（仅负责拆包）
     auto msgs = LengthHeaderCodec::decode(buffer);
 
-    // 2. 业务处理
-    for (const auto& msgStr : msgs) {
-        std::cout << "Recv from " << conn->fd() << ": " << msgStr << std::endl;
-        processAndForward(msgStr);
+    // 2. 分发给业务处理器
+    if (messageHandler_) {
+        for (const auto& msgStr : msgs) {
+            std::cout << "Recv from " << conn->fd() << ": " << msgStr << std::endl;
+			if (threadPool_) {
+				auto* ctx = new MessageTaskContext{ messageHandler_, conn, msgStr };
+				threadPool_->addTask(Task(executeMessageTask, ctx));
+			}
+			else {
+				messageHandler_->handleMessage(conn, msgStr);
+			}
+        }
     }
-}
-
-void GatewayService::processAndForward(const std::string& rawJson) {
-    cJSON* json = cJSON_Parse(rawJson.c_str());
-    if (!json) {
-        std::cerr << "JSON parse error\n";
-        return;
+    else {
+        std::cerr << "Warning: No message handler set!\n";
     }
-
-    // 业务逻辑：修改 JSON
-    cJSON_AddNumberToObject(json, "gw_id", 888);
-    char* newPayload = cJSON_PrintUnformatted(json);
-
-    if (mqtt_) {
-        mqtt_->publish("sensor/data", newPayload);
-        std::cout << "Forwarded to MQTT: " << newPayload << std::endl;
-    }
-
-    cJSON_free(newPayload);
-    cJSON_Delete(json);
 }

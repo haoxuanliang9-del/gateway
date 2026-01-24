@@ -7,6 +7,8 @@
 #include "MqttClient.h"
 #include "GatewayService.h"
 #include "MemoryPoolManager.h"
+#include "MqttForwardHandler.h"
+#include "threadpool.h"
 
 void ignoreSigPipe() {
     signal(SIGPIPE, SIG_IGN);
@@ -28,19 +30,19 @@ void monitorMemoryPool(double interval) {
         size_t jsonFree = mgr.jsonFreeCount();
 
         std::cout << "\n" << std::string(70, '=') << std::endl;
-        std::cout << "📊 Memory Pool Statistics" << std::endl;
+        std::cout << "?? Memory Pool Statistics" << std::endl;
         std::cout << std::string(70, '=') << std::endl;
-        
-        std::cout << std::left << std::setw(30) << "Object Pool:" 
-                  << "Malloc=" << std::setw(10) << objMalloc 
-                  << "Free=" << std::setw(10) << objFree 
-                  << "Delta=" << (objMalloc - objFree) << std::endl;
-        
-        std::cout << std::left << std::setw(30) << "JSON Pool:" 
-                  << "Malloc=" << std::setw(10) << jsonMalloc 
-                  << "Free=" << std::setw(10) << jsonFree 
-                  << "Delta=" << (jsonMalloc - jsonFree) << std::endl;
-        
+
+        std::cout << std::left << std::setw(30) << "Object Pool:"
+            << "Malloc=" << std::setw(10) << objMalloc
+            << "Free=" << std::setw(10) << objFree
+            << "Delta=" << (objMalloc - objFree) << std::endl;
+
+        std::cout << std::left << std::setw(30) << "JSON Pool:"
+            << "Malloc=" << std::setw(10) << jsonMalloc
+            << "Free=" << std::setw(10) << jsonFree
+            << "Delta=" << (jsonMalloc - jsonFree) << std::endl;
+
         std::cout << std::string(70, '=') << std::endl;
     }
 }
@@ -50,7 +52,7 @@ int main() {
     mosquitto_lib_init();
 
     std::cout << "\n" << std::string(70, '=') << std::endl;
-    std::cout << "🚀 Gateway Server Starting..." << std::endl;
+    std::cout << "?? Gateway Server Starting..." << std::endl;
     std::cout << std::string(70, '=') << std::endl;
 
     EventLoop loop;
@@ -64,20 +66,37 @@ int main() {
     MqttClient mqttClient(&loop, "cpp_gateway_client");
     mqttClient.connect("127.0.0.1", 1883);
 
-    // 3. 创建业务层
-    GatewayService service(&mqttClient);
+    // 创建并设置业务处理器
+    auto mqttHandler = std::make_shared<MqttForwardHandler>(&mqttClient);
+    mqttHandler->setTopic("sensor/data");  // 可选配置
 
-    // 4. 创建 TCP 服务器
+	// 业务线程池（用于异步处理消息）
+	ThreadPool workerPool(8, 4);
+
+    // 3. 创建业务层
+    GatewayService service;
+    service.setMessageHandler(mqttHandler);
+	service.setThreadPool(&workerPool);
+
+    // 4. 创建 TCP 服务器（使用多Reactor模式）
     TcpServer server(&loop, 2048);
+
+    // 设置子Reactor线程数（根据CPU核心数调整，建议设为CPU核心数-1）
+    // 0表示单线程模式，>0表示多线程模式
+    int numThreads = 4; // 可以根据实际情况调整
+    server.setThreadNum(numThreads);
 
     // 连接回调
     server.setConnectionCallback([](const TcpConnectionPtr& conn) {
         if (conn->connected()) {
-            std::cout << "✓ Client " << conn->fd() << " connected" << std::endl;
-        } else {
-            std::cout << "✗ Client " << conn->fd() << " disconnected" << std::endl;
+            std::cout << "? Client " << conn->fd() << " connected [Thread: "
+                << std::this_thread::get_id() << "]" << std::endl;
         }
-    });
+        else {
+            std::cout << "? Client " << conn->fd() << " disconnected [Thread: "
+                << std::this_thread::get_id() << "]" << std::endl;
+        }
+        });
 
     // 消息回调
     server.setMessageCallback(
@@ -87,8 +106,9 @@ int main() {
 
 
 
-    std::cout << "✅ Gateway started on port 2048" << std::endl;
-    std::cout << "📡 MQTT broker: 127.0.0.1:1883" << std::endl;
+    std::cout << "? Gateway started on port 2048" << std::endl;
+    std::cout << "?? MQTT broker: 127.0.0.1:1883" << std::endl;
+    std::cout << "?? Reactor threads: " << numThreads << " (sub-reactors) + 1 (main-reactor)" << std::endl;
     std::cout << std::string(70, '=') << "\n" << std::endl;
 
     server.start();

@@ -5,10 +5,24 @@
 #include <iostream>
 #include <time.h>
 
+static int createEventfd()
+{
+    int evtfd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (evtfd < 0)
+    {
+        perror("eventfd error");
+        exit(1);
+    }
+    return evtfd;
+}
+
 EventLoop::EventLoop()
     : epollFd_(epoll_create1(EPOLL_CLOEXEC)),
     timerFd_(timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC)),
+    wakeupFd_(createEventfd()),
     quit_(false),
+    callingPendingFunctors_(false),
+    threadId_(std::this_thread::get_id()),
     events_(kMaxEvents)
 {
     if (epollFd_ < 0) {
@@ -17,17 +31,24 @@ EventLoop::EventLoop()
     }
 
     timerChannel_.reset(new Channel(this, timerFd_));
-	timerChannel_->setReadCallback(std::bind(&EventLoop::handleTimerRead, this));//把EventLoop中的handleTimerRead方法绑定为回调函数，handleTimerRead中会执行timerCallback_
-	timerChannel_->enableReading();//->Eventloop::updateChannel,把timerChannel_添加到epoll中监听
+    timerChannel_->setReadCallback(std::bind(&EventLoop::handleTimerRead, this));
+    timerChannel_->enableReading();
 
-	initWheel(&wheel_);
+    wakeupChannel_.reset(new Channel(this, wakeupFd_));
+    wakeupChannel_->setReadCallback(std::bind(&EventLoop::handleWakeup, this));
+    wakeupChannel_->enableReading();
+
+    initWheel(&wheel_);
 }
 
 EventLoop::~EventLoop() {
+    wakeupChannel_->disableAll();
+    wakeupChannel_->remove();
+    close(wakeupFd_);
     close(timerFd_);
     close(epollFd_);
 
-	clearTimeWheel(&wheel_);
+    clearTimeWheel(&wheel_);
 }
 
 void EventLoop::updateChannel(Channel* channel) {
@@ -56,6 +77,7 @@ void EventLoop::removeChannel(Channel* channel) {
 }
 
 void EventLoop::loop() {
+    assert(isInLoopThread());
     const int kPollTimeoutMs = 1000; // 定期唤醒，驱动时间轮
     while (!quit_) {
         activeChannels_.clear();
@@ -74,11 +96,19 @@ void EventLoop::loop() {
         for (Channel* ch : activeChannels_) {
             ch->handleEvent();//事件处理入口
         }
-		expireTimer(&wheel_);//检查时间轮，执行到期定时器的回调函数
+
+        doPendingFunctors(); // 执行待处理的回调
+        expireTimer(&wheel_);//检查时间轮，执行到期定时器的回调函数
     }
 }
 
-void EventLoop::quit() { quit_ = true; }
+void EventLoop::quit() {
+    quit_ = true;
+    if (!isInLoopThread())
+    {
+        wakeup();
+    }
+}
 
 void EventLoop::runEvery(double interval, std::function<void()> cb) {
     timerCallback_ = cb;
@@ -94,15 +124,15 @@ void EventLoop::runEvery(double interval, std::function<void()> cb) {
 void EventLoop::addTimer(int fd, uint64_t timeout, std::function<void()> timeoutCallback)
 {
     //取消旧定时器
-	auto it = timerNodes_.find(fd);
+    auto it = timerNodes_.find(fd);
     if (it != timerNodes_.end())
     {
         cancelTimer(it->second);
-		timerNodes_.erase(it);
+        timerNodes_.erase(it);
     }
 
-	//添加新定时器
-    TimeWheelNode* node=  addNewTimer(
+    //添加新定时器
+    TimeWheelNode* node = addNewTimer(
         &wheel_,
         [](void* args) {
             auto* cb = static_cast<std::function<void()>*>(args);
@@ -113,9 +143,9 @@ void EventLoop::addTimer(int fd, uint64_t timeout, std::function<void()> timeout
             }
         },
         timeout,
-		static_cast<void*>(new std::function<void()>(timeoutCallback))
-        );
-        
+        static_cast<void*>(new std::function<void()>(timeoutCallback))
+    );
+
     if (node) {
         timerNodes_[fd] = node;
     }
@@ -128,7 +158,7 @@ void EventLoop::removeTimer(int fd)
     {
         cancelTimer(it->second);
         timerNodes_.erase(it);
-	}
+    }
 }
 
 
@@ -138,4 +168,70 @@ void EventLoop::handleTimerRead() {
     ssize_t n = read(timerFd_, &howmany, sizeof howmany);
     if (n != sizeof howmany) return;
     if (timerCallback_) timerCallback_();
+}
+
+void EventLoop::handleWakeup()
+{
+    uint64_t one = 1;
+    ssize_t n = read(wakeupFd_, &one, sizeof one);
+    if (n != sizeof one)
+    {
+        perror("EventLoop::handleWakeup() reads error");
+    }
+}
+
+void EventLoop::wakeup()
+{
+    uint64_t one = 1;
+    ssize_t n = write(wakeupFd_, &one, sizeof one);
+    if (n != sizeof one)
+    {
+        perror("EventLoop::wakeup() writes error");
+    }
+}
+
+void EventLoop::runInLoop(std::function<void()> cb)
+{
+    if (isInLoopThread())
+    {
+        // 如果在当前IO线程，直接执行
+        cb();
+    }
+    else
+    {
+        // 否则放入队列
+        queueInLoop(std::move(cb));
+    }
+}
+
+void EventLoop::queueInLoop(std::function<void()> cb)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        pendingFunctors_.push_back(std::move(cb));
+    }
+
+    // 如果不在IO线程 或者 正在执行回调，需要唤醒
+    if (!isInLoopThread() || callingPendingFunctors_)
+    {
+        wakeup();
+    }
+}
+
+void EventLoop::doPendingFunctors()
+{
+    std::vector<Functor> functors;
+    callingPendingFunctors_ = true;
+
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        functors.swap(pendingFunctors_);
+    }
+
+    for (const Functor& functor : functors)
+    {
+        functor();
+    }
+
+    callingPendingFunctors_ = false;
 }
