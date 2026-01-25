@@ -26,9 +26,22 @@ void MqttClient::connect(const char* host, int port) {
 }
 
 void MqttClient::publish(const std::string& topic, const std::string& payload) {
-    mosquitto_publish(mosq_, nullptr, topic.c_str(), payload.size(), payload.c_str(), 0, false);
-    if (mosquitto_want_write(mosq_)) {
-        channel_->enableWriting();
+    if (loop_->isInLoopThread()) {
+        // 在 MQTT 所属的 EventLoop 线程中，直接执行
+        mosquitto_publish(mosq_, nullptr, topic.c_str(), payload.size(), payload.c_str(), 0, false);
+        if (mosquitto_want_write(mosq_)) {
+            channel_->enableWriting();
+        }
+    } else {
+        // 从其他线程调用时，转发到 MQTT 的 EventLoop
+        auto t = topic;
+        auto p = payload;
+        loop_->runInLoop([this, t = std::move(t), p = std::move(p)]() mutable {
+            mosquitto_publish(mosq_, nullptr, t.c_str(), p.size(), p.c_str(), 0, false);
+            if (mosquitto_want_write(mosq_)) {
+                channel_->enableWriting();
+            }
+        });
     }
 }
 

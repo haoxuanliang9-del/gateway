@@ -1,6 +1,8 @@
 #include <atomic>
 #include <mutex>
 #include <vector>
+#include <cstdint>
+#include <boost/lockfree/stack.hpp>
 
 class MemoryPool {
 public:
@@ -10,22 +12,19 @@ public:
     void* allocate(size_t size);
     void deallocate(void* ptr);
 
-	size_t getMallocCount() const { return mallocCount.load(); }
-	size_t getFreeCount() const { return freeCount.load(); }
+    size_t getMallocCount() const { return mallocCount.load(); }
+    size_t getFreeCount() const { return freeCount.load(); }
 
 private:
     void expand();
-
-    struct Node {
-        std::atomic<Node*> next;
-    };
 
     size_t pageSize;
     size_t blockSize;
     size_t usablePageSize;
     size_t alignSize;
 
-    std::atomic<Node*> blockList{ nullptr };
+    // 使用Boost.Lockfree的无锁栈，内部已解决ABA问题
+    boost::lockfree::stack<void*> freeList;
     std::vector<void*> pages;
     std::mutex expandMutex;
 

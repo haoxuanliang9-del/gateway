@@ -77,6 +77,9 @@ int main() {
     GatewayService service;
     service.setMessageHandler(mqttHandler);
 	service.setThreadPool(&workerPool);
+	
+	// 设置 GatewayService 指针到 handler，用于任务完成通知和消息队列调度
+	mqttHandler->setGatewayService(&service);
 
     // 4. 创建 TCP 服务器（使用多Reactor模式）
     TcpServer server(&loop, 2048);
@@ -87,7 +90,7 @@ int main() {
     server.setThreadNum(numThreads);
 
     // 连接回调
-    server.setConnectionCallback([](const TcpConnectionPtr& conn) {
+    server.setConnectionCallback([&service](const TcpConnectionPtr& conn) {
         if (conn->connected()) {
             std::cout << "? Client " << conn->fd() << " connected [Thread: "
                 << std::this_thread::get_id() << "]" << std::endl;
@@ -95,6 +98,8 @@ int main() {
         else {
             std::cout << "? Client " << conn->fd() << " disconnected [Thread: "
                 << std::this_thread::get_id() << "]" << std::endl;
+            // 清理该连接的消息队列，避免 fd 重用问题
+            service.removeConnQueue(conn->fd());
         }
         });
 

@@ -47,7 +47,6 @@
       <Filter>service</Filter>
     </ClInclude>
     <ClInclude Include="cJSON.h" />
-    <ClInclude Include="memorypool.h" />
     <ClInclude Include="timewheel.h" />
     <ClInclude Include="MemoryPoolManager.h" />
     <ClInclude Include="MqttForwardHandler.h">
@@ -67,6 +66,7 @@
     </ClInclude>
     <ClInclude Include="TaskQueue.h" />
     <ClInclude Include="threadpool.h" />
+    <ClInclude Include="memorypool.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="EventLoop.cpp">
@@ -90,12 +90,8 @@
     <ClCompile Include="MqttClient.cpp">
       <Filter>protocol</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp" />
     <ClCompile Include="SocketUtils.cpp">
       <Filter>net</Filter>
-    </ClCompile>
-    <ClCompile Include="GatewayService.cpp">
-      <Filter>service</Filter>
     </ClCompile>
     <ClCompile Include="cJSON.c" />
     <ClCompile Include="memorypool.cpp" />
@@ -115,8 +111,9 @@
     </ClCompile>
     <ClCompile Include="TaskQueue.cpp" />
     <ClCompile Include="threadpool.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="docs\MULTI_REACTOR_THREADPOOL.md" />
+    <ClCompile Include="GatewayService.cpp">
+      <Filter>service</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp" />
   </ItemGroup>
 </Project>

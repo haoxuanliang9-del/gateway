@@ -120,9 +120,6 @@
     <ClInclude Include="threadpool.h" />
     <ClInclude Include="timewheel.h" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="docs\MULTI_REACTOR_THREADPOOL.md" />
-  </ItemGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Link>
       <LibraryDependencies>mosquitto;pthread</LibraryDependencies>

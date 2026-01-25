@@ -1,4 +1,5 @@
 #include "MqttForwardHandler.h"
+#include "GatewayService.h"
 #include "cJSON.h"
 #include "MemoryPoolManager.h"
 #include <iostream>
@@ -22,6 +23,11 @@ MqttForwardHandler::~MqttForwardHandler() = default;
 
 void MqttForwardHandler::handleMessage(const TcpConnectionPtr& conn, const std::string& message) {
     processAndForward(message);
+    
+    // 任务完成后通知 GatewayService 调度下一条消息
+    if (service_) {
+        service_->onMessageProcessed(conn->fd());
+    }
 }
 
 void MqttForwardHandler::processAndForward(const std::string& rawJson) {

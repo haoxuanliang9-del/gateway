@@ -4,7 +4,7 @@
 #include <cstdlib> // aligned_alloc
 
 MemoryPool::MemoryPool(size_t pS, size_t bS, size_t aS)
-    : alignSize(aS) {
+    : alignSize(aS), freeList(0) {  // 初始化freeList容量为0（动态增长）
 
     // 1. 强制 pageSize 和 alignSize 为 2 的幂
     auto isPowerOfTwo = [](size_t n) { return n > 0 && (n & (n - 1)) == 0; };
@@ -13,9 +13,9 @@ MemoryPool::MemoryPool(size_t pS, size_t bS, size_t aS)
 
     pageSize = pS;
 
-    // 2. 对齐 blockSize 并确保能存下 Node
+    // 2. 对齐 blockSize
     size_t alignedBlockSize = (bS + alignSize - 1) & ~(alignSize - 1);
-    blockSize = std::max(alignedBlockSize, sizeof(Node));
+    blockSize = std::max(alignedBlockSize, sizeof(void*));  // 只需存储void*即可
 
     // 3. 计算可用空间。注意：第一个 block 将被用于存放元数据（Magic Number/this）
     usablePageSize = pageSize;
@@ -31,8 +31,13 @@ MemoryPool::~MemoryPool() {
 void MemoryPool::expand() {
     std::lock_guard<std::mutex> lock(expandMutex);
 
-    // 二次检查
-    if (blockList.load(std::memory_order_relaxed) != nullptr) return;
+    // 二次检查 - 简单检查freeList是否为空
+    void* test = nullptr;
+    if (freeList.pop(test)) {
+        // 有元素，放回去
+        freeList.push(test);
+        return;
+    }
 
     // 使用对齐分配：申请 pageSize 大小，并对齐到 pageSize
     // 注意：C++17 std::aligned_alloc 要求 size 是 alignment 的整数倍
@@ -59,35 +64,24 @@ void MemoryPool::expand() {
     uintptr_t pageEnd = pageAddr + pageSize;
     while (pageEnd > oldEnd && !endAddr.compare_exchange_weak(oldEnd, pageEnd));
 
-    // 将新页切分并注入无锁栈
+    // 将新页切分并推入无锁栈
     // 注意：从 i = 1 开始，跳过存储标记的第 0 个块
     size_t numBlocks = pageSize / blockSize;
     for (size_t i = 1; i < numBlocks; ++i) {
-        Node* newNode = reinterpret_cast<Node*>(reinterpret_cast<char*>(page) + i * blockSize);
-
-        Node* oldHead = blockList.load(std::memory_order_relaxed);
-        do {
-            newNode->next.store(oldHead, std::memory_order_relaxed);
-        } while (!blockList.compare_exchange_weak(oldHead, newNode,
-            std::memory_order_release,
-            std::memory_order_relaxed));
+        void* block = reinterpret_cast<char*>(page) + i * blockSize;
+        freeList.push(block);  // Boost.Lockfree内部已解决ABA问题
     }
 }
 
 void* MemoryPool::allocate(size_t size) {
     if (size <= blockSize) {
-        Node* oldHead = blockList.load(std::memory_order_acquire);
-        while (oldHead && !blockList.compare_exchange_weak(oldHead,
-            oldHead->next.load(std::memory_order_relaxed),
-            std::memory_order_acquire,
-            std::memory_order_relaxed)) {
-        }
-
-        if (oldHead) {
+        void* ptr = nullptr;
+        if (freeList.pop(ptr)) {  // Boost.Lockfree的pop是无锁的，无ABA问题
             mallocCount.fetch_add(1, std::memory_order_relaxed);
-            return oldHead;
+            return ptr;
         }
 
+        // freeList为空，扩展内存池
         expand();
         return allocate(size);
     }
@@ -111,14 +105,7 @@ void MemoryPool::deallocate(void* ptr) {
 
             // 验证是否按 blockSize 对齐
             if ((p - pageBase) >= blockSize && (p - pageBase) % blockSize == 0) {
-                Node* newNode = static_cast<Node*>(ptr);
-                Node* oldHead = blockList.load(std::memory_order_relaxed);
-                do {
-                    newNode->next.store(oldHead, std::memory_order_relaxed);
-                } while (!blockList.compare_exchange_weak(oldHead, newNode,
-                    std::memory_order_release,
-                    std::memory_order_relaxed));
-
+                freeList.push(ptr);  // Boost.Lockfree的push是无锁的，无ABA问题
                 freeCount.fetch_add(1, std::memory_order_relaxed);
                 return;
             }
