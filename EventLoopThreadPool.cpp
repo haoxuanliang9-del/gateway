@@ -38,7 +38,7 @@ EventLoop* EventLoopThreadPool::getNextLoop()
     if (!loops_.empty())
     {
         loop = loops_[next_];
-        next_ = (next_ + 1) % loops_.size();
+        next_ = (next_ + 1) % static_cast<int>(loops_.size());
     }
 
     return loop;

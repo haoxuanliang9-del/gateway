@@ -1,6 +1,8 @@
 ﻿#include "GatewayService.h"
 #include <iostream>
 #include <memory>
+#include <chrono>
+#include <string>
 #include "Codec.h"
 
 namespace {
@@ -8,27 +10,33 @@ namespace {
 		MessageHandlerPtr handler;
 		TcpConnectionPtr conn;
 		std::string message;
+		std::chrono::steady_clock::time_point enqueueTime;
 		GatewayService* service;
 		int fd;
 	};
 
 	void executeMessageTask(void* arg) {
 		std::unique_ptr<MessageTaskContext> ctx(static_cast<MessageTaskContext*>(arg));
+		bool success = true;
 		try {
 			if (ctx->handler) {
 				ctx->handler->handleMessage(ctx->conn, ctx->message);
 			}
 		}
 		catch (const std::exception& e) {
+			success = false;
 			std::cerr << "Exception in executeMessageTask: " << e.what() << std::endl;
 		}
 		catch (...) {
+			success = false;
 			std::cerr << "Unknown exception in executeMessageTask\n";
 		}
 		
 		// 任务完成后通知 GatewayService 调度下一条消息
 		if (ctx->service) {
-			ctx->service->onMessageProcessed(ctx->fd);
+			auto now = std::chrono::steady_clock::now();
+			double latencyMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - ctx->enqueueTime).count();
+			ctx->service->onTaskFinished(ctx->fd, latencyMs, success);
 		}
 	}
 }
@@ -42,27 +50,43 @@ void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, Buffer& buffer) 
     // 1. 协议拆包（仅负责拆包，在 IO 线程快速完成）
     auto msgs = LengthHeaderCodec::decode(buffer);
     int fd = conn->fd();
+    metrics_.onReceived(msgs.size());
 
     bool needSchedule = false;
     size_t dropped = 0;
+    size_t rateLimited = 0;
+    size_t accepted = 0;
     {
         std::lock_guard<std::mutex> lock(queueMutex_);
         auto& connQueue = connQueues_[fd];
         
         for (auto& msgStr : msgs) {
-            std::cout << "Recv from " << fd << ": " << msgStr << std::endl;
+            if (!connRateLimiter_.allow(std::to_string(fd))) {
+                rateLimited++;
+                continue;
+            }
+
+            if (totalQueuedMessages_ >= MAX_GLOBAL_QUEUE_SIZE) {
+                dropped++;
+                continue;
+            }
             
             // 检查队列是否已满
             if (connQueue.queue.size() >= MAX_CONN_QUEUE_SIZE) {
                 // 策略：丢弃最旧的消息以腾出空间（FIFO 丢弃）
                 connQueue.queue.pop_front();
                 dropped++;
+                if (totalQueuedMessages_ > 0) {
+                    --totalQueuedMessages_;
+                }
                 std::cerr << "[WARN] Connection " << fd 
                           << " queue full (limit=" << MAX_CONN_QUEUE_SIZE 
                           << "), dropped oldest message\n";
             }
             
-            connQueue.queue.push_back({conn, std::move(msgStr)});
+            connQueue.queue.push_back({conn, std::move(msgStr), std::chrono::steady_clock::now()});
+            ++totalQueuedMessages_;
+            ++accepted;
         }
         
         // 如果该连接当前没有在运行任务，则需要调度
@@ -75,6 +99,18 @@ void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, Buffer& buffer) 
     if (dropped > 0) {
         droppedMessages_.fetch_add(dropped, std::memory_order_relaxed);
     }
+    if (accepted > 0) {
+        metrics_.onAccepted(accepted);
+    }
+    if (dropped > 0) {
+        metrics_.onDropped(dropped);
+    }
+    if (rateLimited > 0) {
+        metrics_.onRateLimited(rateLimited);
+    }
+
+    auto snapshot = queueSnapshot();
+    metrics_.maybeReport(snapshot.first, snapshot.second);
 
     // 在释放锁后再调度（scheduleNextMessage 内部会再次加锁并安全弹出）
     if (needSchedule) {
@@ -85,7 +121,6 @@ void GatewayService::onTcpMessage(const TcpConnectionPtr& conn, Buffer& buffer) 
 void GatewayService::scheduleNextMessage(int fd) {
     // 从队列安全弹出一条消息（锁内完成），然后在锁外提交/执行
     MessageContext msgCtx;
-    bool hasMessage = false;
     {
         std::lock_guard<std::mutex> lock(queueMutex_);
         auto it = connQueues_.find(fd);
@@ -98,25 +133,29 @@ void GatewayService::scheduleNextMessage(int fd) {
         // 弹出并标记为正在运行
         msgCtx = std::move(connQueue.queue.front());
         connQueue.queue.pop_front();
+        if (totalQueuedMessages_ > 0) {
+            --totalQueuedMessages_;
+        }
         connQueue.running = true;
-        hasMessage = true;
     }
-
-    if (!hasMessage) return;
 
     // 此处已释放锁，可以安全地提交任务或同步执行 handler
     if (!threadPool_) {
+        bool success = true;
         try {
             messageHandler_->handleMessage(msgCtx.conn, msgCtx.message);
         }
         catch (const std::exception& e) {
+            success = false;
             std::cerr << "Exception in handleMessage: " << e.what() << std::endl;
         }
         catch (...) {
+            success = false;
             std::cerr << "Unknown exception in handleMessage\n";
         }
-        // 同步执行完毕后继续调度下一条
-        onMessageProcessed(fd);
+        auto now = std::chrono::steady_clock::now();
+        double latencyMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - msgCtx.enqueueTime).count();
+        onTaskFinished(fd, latencyMs, success);
         return;
     }
 
@@ -125,6 +164,7 @@ void GatewayService::scheduleNextMessage(int fd) {
         messageHandler_,
         msgCtx.conn,
         std::move(msgCtx.message),
+        msgCtx.enqueueTime,
         this,
         fd
     };
@@ -147,6 +187,18 @@ void GatewayService::onMessageProcessed(int fd) {
     scheduleNextMessage(fd);
 }
 
+void GatewayService::onTaskFinished(int fd, double latencyMs, bool success) {
+    metrics_.onProcessed();
+    metrics_.observeLatencyMs(latencyMs);
+    if (!success) {
+        metrics_.onProcessError();
+    }
+
+    auto snapshot = queueSnapshot();
+    metrics_.maybeReport(snapshot.first, snapshot.second);
+    onMessageProcessed(fd);
+}
+
 void GatewayService::removeConnQueue(int fd) {
     std::lock_guard<std::mutex> lock(queueMutex_);
     auto it = connQueues_.find(fd);
@@ -157,6 +209,12 @@ void GatewayService::removeConnQueue(int fd) {
                       << " queue with " << remaining 
                       << " pending messages\n";
         }
+        if (totalQueuedMessages_ >= remaining) {
+            totalQueuedMessages_ -= remaining;
+        }
+        else {
+            totalQueuedMessages_ = 0;
+        }
         connQueues_.erase(it);
     }
 }
@@ -164,4 +222,9 @@ void GatewayService::removeConnQueue(int fd) {
 size_t GatewayService::getActiveQueueCount() const {
     std::lock_guard<std::mutex> lock(queueMutex_);
     return connQueues_.size();
+}
+
+std::pair<size_t, size_t> GatewayService::queueSnapshot() const {
+    std::lock_guard<std::mutex> lock(queueMutex_);
+    return { connQueues_.size(), totalQueuedMessages_ };
 }

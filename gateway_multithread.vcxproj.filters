@@ -1,119 +1,209 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="core">
-      <UniqueIdentifier>{f0812b37-af56-442b-a50f-65666030f929}</UniqueIdentifier>
+    <Filter Include="1. Presentation Layer">
+      <UniqueIdentifier>{08c29fe5-5825-410b-8bed-05b53280db39}</UniqueIdentifier>
     </Filter>
-    <Filter Include="net">
-      <UniqueIdentifier>{3f6df999-6beb-4331-a51f-8e3316d6dd6d}</UniqueIdentifier>
+    <Filter Include="1. Presentation Layer\TCP Server">
+      <UniqueIdentifier>{cc5c7d77-880c-4f90-a10c-1f5a486786f6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="protocol">
-      <UniqueIdentifier>{4c6828d9-ca92-417f-962f-d9fb39076ee9}</UniqueIdentifier>
+    <Filter Include="2. Application Layer">
+      <UniqueIdentifier>{1fb86f0a-ba7a-48bb-a94e-5295f5951332}</UniqueIdentifier>
     </Filter>
-    <Filter Include="service">
-      <UniqueIdentifier>{665d5861-d8a9-431d-af74-7c8169683d26}</UniqueIdentifier>
+    <Filter Include="2. Application Layer\Gateway Service">
+      <UniqueIdentifier>{2bfa1193-8dd9-4f2b-aa03-a2c7f300a5f7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="2. Application Layer\Message Handler">
+      <UniqueIdentifier>{5de841ac-deca-424c-b102-3e0212d806d9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. Domain Layer">
+      <UniqueIdentifier>{10092009-03bf-405a-9e0e-8730f5bbb215}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. Domain Layer\Protocol and Validation">
+      <UniqueIdentifier>{5ffea2d7-1ddd-4336-b06f-646854c05cd7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. Domain Layer\Routing">
+      <UniqueIdentifier>{43dc6033-7e89-4c1f-b9e7-159ac58b5532}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. Domain Layer\Rate Limiting">
+      <UniqueIdentifier>{8e17662e-9c2d-4926-aa4a-9e96b855aacc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. Domain Layer\Metrics and Observability">
+      <UniqueIdentifier>{ebda0cea-887a-46dc-bd24-19f1556d2265}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. Infrastructure Layer">
+      <UniqueIdentifier>{fea8cb87-aa59-4ad2-9927-168ba74e2d7a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. Infrastructure Layer\MQTT Client">
+      <UniqueIdentifier>{4414a1f6-133c-438e-8e96-777071f364aa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. Infrastructure Layer\Memory Management">
+      <UniqueIdentifier>{0856fa5c-1adf-4396-bd00-14c95e9a1538}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. Infrastructure Layer\Threading">
+      <UniqueIdentifier>{7396a100-b6ab-4cb7-926a-dac41435de20}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. Infrastructure Layer\Event Loop">
+      <UniqueIdentifier>{7991407b-b7b8-4f6d-af38-9f49f0aa9f93}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="5. Utilities">
+      <UniqueIdentifier>{10ccdb6f-571a-45e8-9e5a-4e9d3ddbc958}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="5. Utilities\Codec and JSON">
+      <UniqueIdentifier>{bcee9fd8-a37d-4230-9d3c-0ac28bdfd5e6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="5. Utilities\Socket">
+      <UniqueIdentifier>{f31aa312-0aa2-4ae4-8f9e-45a6b2853c4e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="5. Utilities\Timing">
+      <UniqueIdentifier>{e1b2183f-794a-40d9-a47e-1c8d16ed6887}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
+
   <ItemGroup>
-    <ClInclude Include="NonCopyable.h">
-      <Filter>core</Filter>
-    </ClInclude>
-    <ClInclude Include="EventLoop.h">
-      <Filter>core</Filter>
-    </ClInclude>
-    <ClInclude Include="Channel.h">
-      <Filter>core</Filter>
-    </ClInclude>
-    <ClInclude Include="callback.h" />
-    <ClInclude Include="Acceptor.h">
-      <Filter>net</Filter>
-    </ClInclude>
     <ClInclude Include="TcpServer.h">
-      <Filter>net</Filter>
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClInclude>
     <ClInclude Include="TcpConnection.h">
-      <Filter>net</Filter>
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClInclude>
-    <ClInclude Include="Codec.h">
-      <Filter>protocol</Filter>
+    <ClInclude Include="Channel.h">
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClInclude>
-    <ClInclude Include="MqttClient.h">
-      <Filter>protocol</Filter>
+    <ClInclude Include="Acceptor.h">
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClInclude>
-    <ClInclude Include="SocketUtils.h">
-      <Filter>net</Filter>
-    </ClInclude>
-    <ClInclude Include="GatewayService.h">
-      <Filter>service</Filter>
-    </ClInclude>
-    <ClInclude Include="cJSON.h" />
-    <ClInclude Include="timewheel.h" />
-    <ClInclude Include="MemoryPoolManager.h" />
-    <ClInclude Include="MqttForwardHandler.h">
-      <Filter>service</Filter>
-    </ClInclude>
-    <ClInclude Include="MessageHandler.h">
-      <Filter>service</Filter>
-    </ClInclude>
-    <ClInclude Include="EventLoopThreadPool.h">
-      <Filter>core</Filter>
-    </ClInclude>
-    <ClInclude Include="EventLoopThread.h">
-      <Filter>core</Filter>
-    </ClInclude>
-    <ClInclude Include="Buffer.h">
-      <Filter>net</Filter>
-    </ClInclude>
-    <ClInclude Include="TaskQueue.h" />
-    <ClInclude Include="threadpool.h" />
-    <ClInclude Include="memorypool.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="EventLoop.cpp">
-      <Filter>core</Filter>
-    </ClCompile>
-    <ClCompile Include="Channel.cpp">
-      <Filter>core</Filter>
-    </ClCompile>
-    <ClCompile Include="Acceptor.cpp">
-      <Filter>net</Filter>
+    <ClCompile Include="TcpServer.cpp">
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClCompile>
     <ClCompile Include="TcpConnection.cpp">
-      <Filter>net</Filter>
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClCompile>
-    <ClCompile Include="TcpServer.cpp">
-      <Filter>net</Filter>
+    <ClCompile Include="Channel.cpp">
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClCompile>
-    <ClCompile Include="Codec.cpp">
-      <Filter>protocol</Filter>
+    <ClCompile Include="Acceptor.cpp">
+      <Filter>1. Presentation Layer\TCP Server</Filter>
     </ClCompile>
-    <ClCompile Include="MqttClient.cpp">
-      <Filter>protocol</Filter>
+    <ClInclude Include="GatewayService.h">
+      <Filter>2. Application Layer\Gateway Service</Filter>
+    </ClInclude>
+    <ClInclude Include="MqttForwardHandler.h">
+      <Filter>2. Application Layer\Gateway Service</Filter>
+    </ClInclude>
+    <ClCompile Include="GatewayService.cpp">
+      <Filter>2. Application Layer\Gateway Service</Filter>
     </ClCompile>
-    <ClCompile Include="SocketUtils.cpp">
-      <Filter>net</Filter>
-    </ClCompile>
-    <ClCompile Include="cJSON.c" />
-    <ClCompile Include="memorypool.cpp" />
-    <ClCompile Include="timewheel.c" />
-    <ClCompile Include="MemoryPoolManager.cpp" />
     <ClCompile Include="MqttForwardHandler.cpp">
-      <Filter>service</Filter>
+      <Filter>2. Application Layer\Gateway Service</Filter>
+    </ClCompile>
+    <ClInclude Include="MessageHandler.h">
+      <Filter>2. Application Layer\Message Handler</Filter>
+    </ClInclude>
+    <ClInclude Include="ProtocolValidator.h">
+      <Filter>3. Domain Layer\Protocol and Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Codec.h">
+      <Filter>3. Domain Layer\Protocol and Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="cJSON.h">
+      <Filter>3. Domain Layer\Protocol and Validation</Filter>
+    </ClInclude>
+    <ClCompile Include="Codec.cpp">
+      <Filter>3. Domain Layer\Protocol and Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="cJSON.c">
+      <Filter>3. Domain Layer\Protocol and Validation</Filter>
+    </ClCompile>
+    <ClInclude Include="TopicRouter.h">
+      <Filter>3. Domain Layer\Routing</Filter>
+    </ClInclude>
+    <ClInclude Include="RateLimiter.h">
+      <Filter>3. Domain Layer\Rate Limiting</Filter>
+    </ClInclude>
+    <ClInclude Include="MetricsCollector.h">
+      <Filter>3. Domain Layer\Metrics and Observability</Filter>
+    </ClInclude>
+    <ClInclude Include="MqttClient.h">
+      <Filter>4. Infrastructure Layer\MQTT Client</Filter>
+    </ClInclude>
+    <ClCompile Include="MqttClient.cpp">
+      <Filter>4. Infrastructure Layer\MQTT Client</Filter>
+    </ClCompile>
+    <ClInclude Include="MemoryPoolManager.h">
+      <Filter>4. Infrastructure Layer\Memory Management</Filter>
+    </ClInclude>
+    <ClInclude Include="memorypool.h">
+      <Filter>4. Infrastructure Layer\Memory Management</Filter>
+    </ClInclude>
+    <ClCompile Include="MemoryPoolManager.cpp">
+      <Filter>4. Infrastructure Layer\Memory Management</Filter>
+    </ClCompile>
+    <ClCompile Include="memorypool.cpp">
+      <Filter>4. Infrastructure Layer\Memory Management</Filter>
+    </ClCompile>
+    <ClInclude Include="threadpool.h">
+      <Filter>4. Infrastructure Layer\Threading</Filter>
+    </ClInclude>
+    <ClCompile Include="threadpool.cpp">
+      <Filter>4. Infrastructure Layer\Threading</Filter>
+    </ClCompile>
+    <ClInclude Include="EventLoop.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClInclude Include="TaskQueue.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClInclude Include="NonCopyable.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClInclude Include="EventLoopThread.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClInclude Include="EventLoopThreadPool.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClInclude Include="Buffer.h">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClInclude>
+    <ClCompile Include="EventLoop.cpp">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
+    </ClCompile>
+    <ClCompile Include="TaskQueue.cpp">
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
     </ClCompile>
     <ClCompile Include="EventLoopThread.cpp">
-      <Filter>core</Filter>
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
     </ClCompile>
     <ClCompile Include="EventLoopThreadPool.cpp">
-      <Filter>core</Filter>
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
     </ClCompile>
     <ClCompile Include="Buffer.cpp">
-      <Filter>net</Filter>
+      <Filter>4. Infrastructure Layer\Event Loop</Filter>
     </ClCompile>
-    <ClCompile Include="TaskQueue.cpp" />
-    <ClCompile Include="threadpool.cpp" />
-    <ClCompile Include="GatewayService.cpp">
-      <Filter>service</Filter>
+    <ClInclude Include="cJSON.h">
+      <Filter>5. Utilities\Codec and JSON</Filter>
+    </ClInclude>
+    <ClInclude Include="SocketUtils.h">
+      <Filter>5. Utilities\Socket</Filter>
+    </ClInclude>
+    <ClCompile Include="SocketUtils.cpp">
+      <Filter>5. Utilities\Socket</Filter>
+    </ClCompile>
+    <ClInclude Include="timewheel.h">
+      <Filter>5. Utilities\Timing</Filter>
+    </ClInclude>
+    <ClCompile Include="timewheel.c">
+      <Filter>5. Utilities\Timing</Filter>
     </ClCompile>
     <ClCompile Include="main.cpp" />
+    <ClInclude Include="callback.h" />
+    <None Include="docs\gateway_application_scenario_and_improvement_plan.md" />
+    <None Include="docs\ARCHITECTURE_LAYERS_GUIDE.md" />
+    <None Include="docs\phase1_protocol_governance_and_routing_implementation.md" />
+    <None Include="docs\course_syllabus_for_gateway_project.md" />
+    <None Include="docs\phase2_phase3_completion_report.md" />
+    <None Include="docs\module1_1_business_and_value.md" />
+    <None Include="docs\module1_2_architecture_and_pipeline.md" />
   </ItemGroup>
 </Project>

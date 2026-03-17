@@ -58,8 +58,10 @@ void TcpConnection::send(const std::string& message) {
         else
         {
             // 跨线程调用，放入队列
-            loop_->runInLoop([this, message]() {
-                ssize_t nwrote = ::write(socketFd_, message.data(), message.size());
+            // 优化：使用移动捕获避免拷贝
+            std::string msg(message);
+            loop_->runInLoop([this, msg = std::move(msg)]() {
+                ssize_t nwrote = ::write(socketFd_, msg.data(), msg.size());
                 if (nwrote < 0) perror("TcpConnection::send");
             });
         }

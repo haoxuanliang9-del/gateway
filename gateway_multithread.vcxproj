@@ -110,15 +110,27 @@
     <ClInclude Include="memorypool.h" />
     <ClInclude Include="MemoryPoolManager.h" />
     <ClInclude Include="MessageHandler.h" />
+    <ClInclude Include="MetricsCollector.h" />
     <ClInclude Include="MqttClient.h" />
     <ClInclude Include="MqttForwardHandler.h" />
     <ClInclude Include="NonCopyable.h" />
+    <ClInclude Include="ProtocolValidator.h" />
+    <ClInclude Include="RateLimiter.h" />
     <ClInclude Include="SocketUtils.h" />
     <ClInclude Include="TaskQueue.h" />
     <ClInclude Include="TcpConnection.h" />
     <ClInclude Include="TcpServer.h" />
     <ClInclude Include="threadpool.h" />
     <ClInclude Include="timewheel.h" />
+    <ClInclude Include="TopicRouter.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="docs\course_syllabus_for_gateway_project.md" />
+    <None Include="docs\gateway_application_scenario_and_improvement_plan.md" />
+    <None Include="docs\module1_1_business_and_value.md" />
+    <None Include="docs\module1_2_architecture_and_pipeline.md" />
+    <None Include="docs\phase1_protocol_governance_and_routing_implementation.md" />
+    <None Include="docs\phase2_phase3_completion_report.md" />
   </ItemGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Link>

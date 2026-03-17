@@ -68,7 +68,6 @@ int main() {
 
     // 创建并设置业务处理器
     auto mqttHandler = std::make_shared<MqttForwardHandler>(&mqttClient);
-    mqttHandler->setTopic("sensor/data");  // 可选配置
 
 	// 业务线程池（用于异步处理消息）
 	ThreadPool workerPool(8, 4);
@@ -77,9 +76,6 @@ int main() {
     GatewayService service;
     service.setMessageHandler(mqttHandler);
 	service.setThreadPool(&workerPool);
-	
-	// 设置 GatewayService 指针到 handler，用于任务完成通知和消息队列调度
-	mqttHandler->setGatewayService(&service);
 
     // 4. 创建 TCP 服务器（使用多Reactor模式）
     TcpServer server(&loop, 2048);

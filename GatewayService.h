@@ -6,11 +6,15 @@
 #include <unordered_map>
 #include <mutex>
 #include <atomic>
+#include <chrono>
+#include <utility>
 #include "TcpConnection.h"
 #include "callback.h"
 #include "Buffer.h"
 #include "MessageHandler.h"
 #include "threadpool.h"
+#include "RateLimiter.h"
+#include "MetricsCollector.h"
 
 class GatewayService {
 public:
@@ -32,6 +36,7 @@ public:
 
     // 任务完成后的回调（由处理器完成任务后调用）
     void onMessageProcessed(int fd);
+    void onTaskFinished(int fd, double latencyMs, bool success);
 
     // 清理连接队列（连接关闭时调用）
     void removeConnQueue(int fd);
@@ -44,6 +49,7 @@ private:
     struct MessageContext {
         TcpConnectionPtr conn;
         std::string message;
+        std::chrono::steady_clock::time_point enqueueTime;
     };
 
     struct ConnQueue {
@@ -53,6 +59,7 @@ private:
 
     // 调度下一条消息处理
     void scheduleNextMessage(int fd);
+    std::pair<size_t, size_t> queueSnapshot() const;
 
     MessageHandlerPtr messageHandler_;
     ThreadPool* threadPool_ { nullptr };
@@ -63,7 +70,13 @@ private:
 
     // 配置参数
     static constexpr size_t MAX_CONN_QUEUE_SIZE = 1024; // 每连接最大队列长度
+    static constexpr size_t MAX_GLOBAL_QUEUE_SIZE = 8192; // 全局最大队列长度
 
     // 统计信息（原子操作，避免锁竞争）
     std::atomic<size_t> droppedMessages_{0};  // 被丢弃的消息总数
+    size_t totalQueuedMessages_{0}; // 当前全局排队的消息总数
+
+    // 限速器和指标收集器
+    KeyedRateLimiter connRateLimiter_{200.0, 200.0};
+    MetricsCollector metrics_;
 };

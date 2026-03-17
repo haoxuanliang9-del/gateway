@@ -12,3 +12,4 @@
 ## Project-Specific Rules
 - Address custom requirements specific to the project.
 - Ensure that all project-related instructions are actionable and relevant.
+- Organize Visual Studio filters according to a layered architecture, placing class files in their corresponding layers.

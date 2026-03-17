@@ -131,12 +131,12 @@ void* ThreadPool::manager(void* arg)
 		sleep(3);
 
 		pthread_mutex_lock(&pool->mutexPool);
-		int queueSize = pool->taskqueue.taskNumber();
+		size_t queueSize = pool->taskqueue.taskNumber();
 		int liveNum = pool->liveNum;
 		int busyNum = pool->busyNum;
 		pthread_mutex_unlock(&pool->mutexPool);
 
-		if (queueSize > liveNum && liveNum < pool->maxNum)
+		if (static_cast<int>(queueSize) > liveNum && liveNum < pool->maxNum)
 		{
 			pthread_mutex_lock(&pool->mutexPool);
 			int counter = 0;

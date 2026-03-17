@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <algorithm>
 #include "MemoryPoolManager.h"
@@ -31,6 +32,19 @@ public:
     const char* peek() const { return begin() + readIndex_; }
     char* beginWrite() { return begin() + writeIndex_; }
     const char* beginWrite() const { return begin() + writeIndex_; }
+
+    // 优化方法：直接读取网络字节序整数
+    uint16_t peekInt16() const {
+        uint16_t val;
+        memcpy(&val, peek(), sizeof(val));
+        return val;
+    }
+
+    uint32_t peekInt32() const {
+        uint32_t val;
+        memcpy(&val, peek(), sizeof(val));
+        return val;
+    }
 
     // 标记已读/已写
     void retrieve(size_t len) {

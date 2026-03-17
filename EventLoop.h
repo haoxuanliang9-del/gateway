@@ -23,7 +23,7 @@ public:
 	void updateChannel(Channel* channel);//更新channel对应的事件到epoll中，持有的对象通过setdisableXXX方法修改感兴趣事件->调用uptade()->调用此方法最终完成更新
     void removeChannel(Channel* channel);
 
-	void runEvery(double interval, std::function<void()> cb);//mqttClient在建立连接后调用此方法注册定时器，并把发送心跳包的函数作为回调函数传入timerCallback_
+	void runEvery(double interval, std::function<void()> cb);//mqttClient在建立连接后调用此方法注册定时器，并把发送心跳包的函数作为回调函数传入timerCallback_。心跳/维护北向会话
 
     void addTimer(int fd, uint64_t timeout, std::function<void()> timeoutCallback);
 	void removeTimer(int fd);
